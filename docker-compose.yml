@@ -1,0 +1,61 @@
+services:
+  backend:
+    build: .
+    command: bash -c "bundle check || bundle install && mkdir -p tmp/pids tmp/sockets tmp/cache && rm -f tmp/pids/server.pid && bundle exec rails db:prepare && bundle exec puma -C config/puma.rb"
+    volumes:
+      - .:/rails
+    ports:
+      - "3000:3000"
+    environment:
+      RAILS_ENV: development
+      POSTGRES_HOST: db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      REDIS_URL: redis://redis:6379/1
+      AEGIS_POW_SECRET: "aegis-production-grade-pow-master-secret-2026!"
+      COTURN_SHARED_SECRET: "aegis-coturn-shared-secret-key-32chars!"
+      COTURN_REALM: "turn.aegis.internal"
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:16-alpine
+    restart: always
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: aegis_development
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  coturn:
+    image: coturn/coturn:latest
+    restart: always
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "5349:5349/tcp"
+      - "5349:5349/udp"
+    command:
+      - "-n"
+      - "--log-file=stdout"
+      - "--lt-cred-mech"
+      - "--use-auth-secret"
+      - "--static-auth-secret=aegis-coturn-shared-secret-key-32chars!"
+      - "--realm=turn.aegis.internal"
+      - "--stun-only=false"
+
+volumes:
+  postgres_data:
+  redis_data:
